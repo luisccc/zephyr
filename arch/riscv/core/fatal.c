@@ -52,9 +52,9 @@ uintptr_t z_riscv_get_sp_before_exc(const struct arch_esf *esf)
 	return sp;
 }
 
-const char *z_riscv_mcause_str(unsigned long cause)
+const char *z_riscv_scause_str(unsigned long cause)
 {
-	static const char *const mcause_str[17] = {
+	static const char *const scause_str[17] = {
 		[0] = "Instruction address misaligned",
 		[1] = "Instruction Access fault",
 		[2] = "Illegal instruction",
@@ -74,7 +74,7 @@ const char *z_riscv_mcause_str(unsigned long cause)
 		[16] = "unknown",
 	};
 
-	return mcause_str[MIN(cause, ARRAY_SIZE(mcause_str) - 1)];
+	return scause_str[MIN(cause, ARRAY_SIZE(scause_str) - 1)];
 }
 
 FUNC_NORETURN void z_riscv_fatal_error(unsigned int reason,
@@ -86,19 +86,19 @@ FUNC_NORETURN void z_riscv_fatal_error(unsigned int reason,
 FUNC_NORETURN void z_riscv_fatal_error_csf(unsigned int reason, const struct arch_esf *esf,
 					   const _callee_saved_t *csf)
 {
-	unsigned long mcause;
+	unsigned long scause;
 
-	__asm__ volatile("csrr %0, mcause" : "=r" (mcause));
+	__asm__ volatile("csrr %0, scause" : "=r" (scause));
 
-	mcause &= CONFIG_RISCV_MCAUSE_EXCEPTION_MASK;
+	scause &= CONFIG_RISCV_MCAUSE_EXCEPTION_MASK;
 	EXCEPTION_DUMP("");
-	EXCEPTION_DUMP(" mcause: %ld, %s", mcause, z_riscv_mcause_str(mcause));
+	EXCEPTION_DUMP(" scause: %ld, %s", scause, z_riscv_scause_str(scause));
 
 #ifndef CONFIG_SOC_OPENISA_RV32M1
-	unsigned long mtval;
+	unsigned long stval;
 
-	__asm__ volatile("csrr %0, mtval" : "=r" (mtval));
-	EXCEPTION_DUMP("  mtval: %lx", mtval);
+	__asm__ volatile("csrr %0, stval" : "=r" (stval));
+	EXCEPTION_DUMP("  stval: %lx", stval);
 #endif /* CONFIG_SOC_OPENISA_RV32M1 */
 
 #ifdef CONFIG_EXCEPTION_DEBUG
@@ -150,7 +150,7 @@ FUNC_NORETURN void z_riscv_fatal_error_csf(unsigned int reason, const struct arc
 
 static bool bad_stack_pointer(struct arch_esf *esf)
 {
-#ifdef CONFIG_PMP_STACK_GUARD
+#ifdef CONFIG_SPMP_STACK_GUARD
 	/*
 	 * Check if the kernel stack pointer prior this exception (before
 	 * storing the exception stack frame) was in the stack guard area.
@@ -187,7 +187,7 @@ static bool bad_stack_pointer(struct arch_esf *esf)
 		return true;
 	}
 #endif /* CONFIG_MULTITHREADING */
-#endif /* CONFIG_PMP_STACK_GUARD */
+#endif /* CONFIG_SPMP_STACK_GUARD */
 
 #ifdef CONFIG_USERSPACE
 	if ((esf->mstatus & MSTATUS_MPP) == 0 &&
@@ -230,7 +230,7 @@ void z_riscv_fault(struct arch_esf *esf)
 		 * overflow error again due to the previous configuration.
 		 */
 		z_riscv_pmp_stackguard_disable();
-#endif /* CONFIG_PMP_STACK_GUARD */
+#endif /* CONFIG_SPMP_STACK_GUARD */
 		reason = K_ERR_STACK_CHK_FAIL;
 	}
 
